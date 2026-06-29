@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Pricing Engine Command Center</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f6f9; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        header { background: #1a202c; color: white; padding: 20px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h1 { margin: 0; font-size: 24px; }
+        .grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        h2 { margin-top: 0; font-size: 18px; color: #2d3748; border-bottom: 2px solid #edf2f7; padding-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #edf2f7; }
+        th { background-color: #f7fafc; color: #4a5568; }
+        .badge { padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 12px; }
+        .badge-surge { background-color: #feebc8; color: #c05621; }
+        .badge-normal { background-color: #c6f6d5; color: #22543d; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📈 Real-Time Dynamic Pricing Ops Dashboard (Odisha Market)</h1>
+            <p style="margin: 5px 0 0 0; opacity: 0.8;">Monitoring Live Ride Locations & Hub Analytics</p>
+        </header>
+
+        <div class="grid">
+            <div class="card">
+                <h2>Captured Transactions Ledger (SQLite Database Storage)</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Trip ID</th>
+                            <th>Rider ID</th>
+                            <th>Location Area</th> <th>Zone Coordinates</th>
+                            <th>Distance</th>
+                            <th>Market Ratio (D/S)</th>
+                            <th>Surge Multiplier</th>
+                            <th>Final Fare</th>
+                        </tr>
+                    </thead>
+                    <tbody id="trip-records">
+                        <tr>
+                            <td colspan="8" style="text-align:center; color:#a0aec0;">Awaiting live traffic ticks...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function fetchMetrics() {
+            try {
+                const response = await fetch('/api/v1/analytics/trips');
+                const trips = await response.json();
+                
+                const tableBody = document.getElementById('trip-records');
+                if (trips.length === 0) {
+                    tableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#a0aec0;">No transactions found. Run simulate.py to inject live data!</td></tr>`;
+                    return;
+                }
+
+                tableBody.innerHTML = trips.map(trip => {
+                    const surgeClass = trip.surge_multiplier > 1.0 ? 'badge-surge' : 'badge-normal';
+                    const ratio = (trip.demand_count / (trip.supply_count || 1)).toFixed(2);
+                    return `
+                        <tr>
+                            <td>#${trip.id}</td>
+                            <td><strong>${trip.rider_id}</strong></td>
+                            <td><span style="color: #2b6cb0; font-weight: 600;">📍 ${trip.place_name || 'Bhubaneswar'}</span></td> <td><code>${trip.zone_id}</code></td>
+                            <td>${trip.distance_km.toFixed(2)} km</td>
+                            <td>${trip.demand_count} / ${trip.supply_count} (${ratio})</td>
+                            <td><span class="badge ${surgeClass}">${trip.surge_multiplier.toFixed(2)}x</span></td>
+                            <td><strong>₹${trip.total_fare.toFixed(2)}</strong></td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (error) {
+                console.error("Dashboard engine update drop:", error);
+            }
+        }
+
+        setInterval(fetchMetrics, 2000);
+        fetchMetrics();
+    </script>
+</body>
+</html>
