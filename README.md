@@ -9,24 +9,24 @@ An enterprise-grade, asynchronous marketplace balancing engine built from scratc
 
 ---
 
-## 🏗️ High-Level System Architecture
+---
 
-📲 Supply/Demand Inputs (Drivers & Riders)
-│
-▼
-┌───────────────────┐
-│      FastAPI      │ ◄── [Processes Routing Requests]
-└─────────┬─────────┘
-│
-┌────────┴────────┐
-▼                 ▼
-┌─────────────┐   ┌─────────────┐
-│ Redis Cache │   │ Async Tasks │ ◄── [Decouples Main Thread]
-└──────┬──────┘   └──────┬──────┘
-│                 │
-▼                 ▼
-[Spatial Grid]    [SQL Database]
-(In-Memory Lat)   (Cold Storage Ledger)
+## 🏗️ Core System Architecture
+
+The engine splits incoming application traffic into two distinct data pipelines to completely isolate high-frequency network operations from slow disk input/output (I/O) bottlenecks.
+
+### ⚡ The Fast Path (In-Memory Telemetry & Computation)
+* **High-Frequency Ingestion:** Driver spatial telemetry telemetry (`POST /drivers/location`) and user pricing searches (`POST /rides/quote`) hit the asynchronous **FastAPI** gateway layer.
+* **Geospatial Indexing:** Telemetry tracking routes bypass traditional database queries completely, writing live coordinates directly into an in-memory **Redis** cache via structural `GEOADD` and `GEORADIUS` lookup sets.
+* **Hyper-Localized Geofencing:** Incoming GPS markers are immediately mapped to physical urban hubs inside **Bhubaneswar (Khandagiri, Patia, Vani Vihar)** to calculate immediate local supply-demand constraints.
+* **Algorithmic Surge Engine:** Evaluates micro-market constraints inside a rolling 60-second window, scaling ride multipliers smoothly up to a maximum safety ceiling of **$3.50\times$** base values.
+
+### 💾 The Slow Path (Write-Behind Persistence Layer)
+* **Thread Isolation:** When a user confirms a booking (`POST /rides/book`), the primary request-response thread is immediately released to keep user latency under **1ms**.
+* **Asynchronous Workers:** The settled transaction event is instantly offloaded onto a decoupled, non-blocking **FastAPI Background Task** worker.
+* **Cold Storage Ledger:** The worker processes the queue out-of-band, permanently saving the transaction log down into the **SQLite Relational Storage** filing cabinet using **SQLAlchemy** to build an immutable historical ledger.
+
+---
 
 
 1. **The Fast Path (Caching & Computation):** High-frequency driver positions (`POST /drivers/location`) and rider queries (`POST /rides/quote`) are ingested instantly via **FastAPI** and stored using in-memory **Redis Geospatial Indexes** (`GEOADD`/`GEORADIUS`).
